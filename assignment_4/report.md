@@ -1,5 +1,4 @@
-Problem 1: Composite newton cotes 
-
+Problem 1: Composite newton cotes
 
 (i) Validation, n = 64
 
@@ -11,7 +10,7 @@ Problem 1: Composite newton cotes
 
 (ii) Order of convergence
 
-Errors for n = 2, 4, ..., 1024 are plotted against h on axes in convergence.png. 
+Errors for n = 2, 4, ..., 1024 are plotted against h on axes in convergence.png.
 
 | Integral | p (trapezoid) | p (Simpson) |
 
@@ -26,7 +25,7 @@ error formulas are
 
 For I1 and I2, f is smooth, so f″ and f⁽⁴⁾ are bounded on [a, b] and the rules show their theoretical orders of 2 and 4.
 
-For I3, f(x) = root(x) has f″(x) = −1/4 x^(−3/2) and f⁽⁴⁾(x) = x^(−7/2). Both blow up at x = 0. The assumption that f is sufficiently differentiable with bounded derivatives on the whole interval fails. 
+For I3, f(x) = root(x) has f″(x) = −1/4 x^(−3/2) and f⁽⁴⁾(x) = x^(−7/2). Both blow up at x = 0. The assumption that f is sufficiently differentiable with bounded derivatives on the whole interval fails.
 (iii) Exactness
 
 With n = 2 on [0, 2],h = 1.
@@ -52,4 +51,136 @@ I compute all subinterval widths,  run starts at one subinterval and keeps growi
 
 Counting function evaluations
 
-CountedFunction wraps the integrand and on every call adds the number of input points to a counter. Both rules call f once on the whole array of nodes, so each uses n + 1 evaluations 
+CountedFunction wraps the integrand and on every call adds the number of input points to a counter. Both rules call f once on the whole array of nodes, so each uses n + 1 evaluations
+
+# Application A: The Pendulum Clock
+
+## 1. Setup
+
+The exact period of a pendulum is
+
+T = 4·√(L/g)·K(k), with k = sin(θ₀/2) and K(k) = ∫₀^(π/2) dφ / √(1 − k²·sin²φ).
+
+The small-angle formula gives T₀ = 2π·√(L/g) ≈ 2.000 s (L = 0.994 m, g = 9.81 m/s²). For small k, K ≈ π/2, so
+
+T/T₀ = 2K(k)/π,
+
+which is always greater than 1. The real pendulum is slower than the formula predicts, so the clock loses time.
+
+## 2. Part (a): T/T₀ for different amplitudes
+
+using composite Simpson's rule, starting at n = 2 and doubling n until two successive results differ by less than 10⁻¹⁰.
+
+| θ₀ (°) | Final n | T/T₀ | % by which T exceeds T₀ |
+| --- | --- | --- | --- |
+| 5 | 8 | 1.0004762 | 0.048 |
+| 10 | 8 | 1.0019072 | 0.191 |
+| 20 | 16 | 1.0076690 | 0.767 |
+| 30 | 16 | 1.0174088 | 1.741 |
+| 45 | 16 | 1.0399733 | 3.997 |
+| 60 | 32 | 1.0731820 | 7.318 |
+| 90 | 32 | 1.1803406 | 18.034 |
+| 120 | 64 | 1.3728805 | 37.288 |
+| 150 | 128 | 1.7622037 | 76.220 |
+| 170 | 256 | 2.4393627 | 143.936 |
+| 179 | 4096 | 3.9010652 | 290.107 |
+
+![Percentage by which T exceeds T0](part_A_a.png)
+
+The excess grows slowly at small amplitudes and very quickly near 180°. We can see that before 25°,
+the percentage is mostly less than 1%, but afterwards it shoots up to be more than 100% near 180°.
+
+The integrand is f(φ) = 1/√(1 − k²·sin²φ). At φ = π/2 its value is 1/cos(θ₀/2), which becomes large as θ₀ approaches 180°. The integrand then has a tall, narrow peak that Simpson's rule needs many panels to resolve. At small amplitudes the integrand is almost constant, so a few panels are enough.
+
+## 3. Part (b): Time lost per day
+
+Time lost per day = 86400 × (1 − T₀/T).
+
+| Amplitude | Lost per day | Lost per week |
+| --- | --- | --- |
+| 10° | 164.5 s | 1151 s (19.2 min) |
+| 4° | 26.3 s | 184 s (3.1 min) |
+
+At 10° the customer would certainly notice, since the clock is almost 20 minutes slow after a week. At 4° the loss is about 3 minutes a week. This is small, but anyone who compares the clock with a reference would still notice it. A tiny relative error (0.19% at 10°) becomes a large absolute error because it repeats on every swing.
+
+## 4. Part (c): Amplitude where the small-angle formula is 1% wrong
+
+We know that
+T = T0 + error
+error = T-T0
+(T-T0)/T0 = 0.01
+T = 1.01T0
+T/T0 = 1.01
+so T(θ)/T₀ − 1.01 = 0.
+Using bisection on [0.01°, 179°] with tolerance 0.01°. It took 15 iterations, and the final bracket was [22.810°, 22.821°].
+
+**Result: θ₀ ≈ 22.82°.**
+
+This agrees with the estimate T/T₀ − 1 ≈ θ₀²/16 = 0.01, which gives θ₀ ≈ 0.4 rad ≈ 22.9°. This amplitude is a threshold, not the most accurate angle: the formula gets better as θ₀ gets smaller.
+It also agrees with the plot in part a, as we can see the error becoming 1 close to 25.
+
+**Why the integration error must be much smaller than the bisection tolerance.** Bisection only uses the sign of g(θ) = T/T₀ − 1.01 at the midpoint. Near the root g is small, so a quadrature error larger than |g| can flip the sign. Bisection then keeps the wrong half of the bracket and cannot undo this later.
+
+The quadrature error ε shifts the computed root by about ε/|g′|, where g′ ≈ 9×10⁻⁴ per degree near the root. This shift must be much smaller than 0.01°, so that bisection's own tolerance is the main source of error. A 0.01° tolerance corresponds to a function value of about 9×10⁻⁶. The integrator converges to 10⁻¹⁰, far below this, so the quadrature error does not affect the result.
+
+## 5. Part (d): The 179° case
+
+### Relative errors at n = 16
+
+The reference value K ≈ 6.1278 comes from `scipy.integrate.quad`.
+
+| Rule | Relative error at n = 16 |
+| --- | --- |
+| Trapezoid | 0.503 |
+| Simpson | 0.235 |
+
+### Evaluations needed for relative error below 10⁻⁶
+
+n was doubled from 16 until the relative error was below 10⁻⁶.
+
+| Rule | Final n | Final relative error | Total evaluations |
+| --- | --- | --- | --- |
+| Trapezoid | 512 | 1.7×10⁻⁹ | 1014 |
+| Simpson | 1024 | 5.5×10⁻¹⁰ | 2039 |
+
+This shows a 2:1 ratio, or that trapezoid in this case is twice as fast as simpson for this case.
+
+![Integrand for 179° and 10°](part_A_d.png)
+
+![Integrand near φ = π/2](part_A_d_zoomed.png)
+
+### Why 179° is harder than 10°
+
+As observed in the graph, at 10° the graph is almost flat, so its easier to compute there than at 179°, which peaks at pi/2 but in a very small interval, so to capture it accurately we need a small h.
+
+### Why the trapezoidal rule needs fewer evaluations than Simpson's
+
+The derivative is
+
+f′(φ) = k²·sin φ·cos φ·(1 − k²·sin²φ)^(−3/2),
+
+so f′(0) = 0 and f′(π/2) = 0.
+
+Summing the single-panel trapezoid errors (which involve f″) over all panels gives a leading error term proportional to h²·[f′(b) − f′(a)]. Both derivatives are zero, so this term cancels (in theory). The trapezoid error is not exactly zero, but it falls much faster than the usual factor of 4 per doubling.
+
+Simpson's rule is (4T(h) − T(2h))/3, which is built to cancel the h² term of the trapezoid error. That term is already zero here, so Simpson gains nothing. Its error is dominated by the coarser trapezoid sum T(2h). It therefore behaves like a trapezoid rule with half the points and needs about twice as many evaluations.
+
+## 6. Design Decisions
+
+- **Convergence in Part (d):** For the exact value reference, `scipy.integrate.quad` was used and doubling n stopped when the relative error was below 10⁻⁶.
+- **Counting evaluations:** The integrand is wrapped in a `CountedFunction` that increments a counter on every call. One wrapper is shared across all doublings for a rule, so the counts are cumulative.
+
+## 7. Limitations
+
+- The stopping rule in Part (a) uses the difference between successive estimates, which can be fooled on a coarse grid (seen at 179°).
+- Old function values are not reused when n doubles, so more evaluations are made than necessary.
+- A fixed uniform grid wastes points where the integrand is flat. An adaptive method would handle the sharp peak near 180° better.
+- Part (d) needs a reference value from `quad`, which is not available when the true answer is unknown.
+- In Part (c), the accuracy is limited by the bisection tolerance (0.01°).
+
+AI Usage:
+Asked it to explain the Q and formulas for understanding
+Made the verbose output strings
+Helped find the exact value (suggested using scipy.integrate.quad)
+Helped with matplotlib code syntax
+estimated usage: 15%

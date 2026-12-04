@@ -1,6 +1,7 @@
 import numpy as np
+import scipy as sp
 import matplotlib.pyplot as plt
-from newton_cotes import composite_simpson,composite_trapezoid
+from newton_cotes import composite_simpson,composite_trapezoid,CountedFunction
 from bisection_method import bisection
 
 #Application A
@@ -46,7 +47,6 @@ def T(theta, verbose = False):
 
     if (verbose):
         print(f"Final n for angle {theta}: {n}\n")
-    dataA.append([theta,(curr/T0-1) * 100]) #for graph, theta and percentage by which T exceeds T0
     return curr
 
 dataA = []
@@ -66,10 +66,13 @@ plt.xlabel("amplitude θ0 (degrees)")
 plt.ylabel("% by which T exceeds T0")
 plt.title("Percentage by which T exceeds T0")
 plt.grid(True)
-plt.savefig("partA.png")
-plt.show()
+plt.savefig("part_A_a.png")
+plt.close()
+
 
 print("part (b)\n")
+
+
 def timeLost(theta):
     #T is real time, T0 is theoretical
     #T : real time per swing
@@ -85,8 +88,7 @@ print(f"Time lost during week if theta = 10 is {delT10*7} seconds, or {delT10*7/
 print("The customer is likely to notice this\n")
 
 print(f"Time lost during week if theta = 4 is {delT4*7} seconds, or {delT4*7/60} mins")
-print("The customer is not likely to notice this\n")
-
+print("The customer is less likely to notice this\n")
 
 print("\npart (c)\n")
 #T = T0 + error
@@ -97,71 +99,93 @@ print("\npart (c)\n")
 #can use bisection to find theta in eq T(theta)/T0 - 1.01 = 0
 a = 0.01
 b = 179
-bisectionResult = bisection(lambda t : T(t)/T0 - 1.01,a,b, verbose = True)
+bisectionResult = bisection(lambda t : T(t)/T0 - 1.01,a,b,tol = 0.01, verbose = True)
 print(bisectionResult["root"])
-
+# Integration error must be much smaller than the bisection tolerance so that bisection's error
+# is the main source of error. Otherwise, bracketing might take an interval it shouldn't, which can give a worse approximation.
 print("\npart (d)\n")
 
-TD = 179
+
+TD = 179 #theta for part D
+TR = 10 #theta for reference
 n = 16
 maxError = 10**-6
-
-def TWithNK(theta0, n):
-    return 4*np.sqrt(L/G)*composite_trapezoid(K(k(theta0)) ,0, np.pi/2,n)
-
-def K_with_trapezoid(theta,verbose = False, n = 1,e = "abs"):
-    error = 10000
-    curr = TWithNK(toRadian(theta),n)
+a = 0
+b = np.pi/2
+def K_with_trapezoid(theta,verbose = False, n = 1):
+    exact = sp.integrate.quad(K(k(toRadian(theta))),a,b)[0] #used for reference only
+    t = CountedFunction(K(k(toRadian(theta))))
+    func = lambda N : composite_trapezoid(t, a,b,N)
+    curr = func(n)
+    error = np.abs(exact-curr)/np.abs(exact)
     if (verbose):
-        print(f"{theta:>6} {n:>6} {curr:>14.10f} {curr/T0:>14.10f} {'-':>12}")
-    count = 0
+        print(f"{'theta':>6} {'n':>6} {'K(k)':>14} {'error':>12}")
+        print(f"{theta:>6} {n:>6} {curr:>14.10f} {error:>12}")
     while (error > maxError):
-        prev = curr
         n*=2
-        curr = TWithNK(toRadian(theta),n)
-        if (e == "rel"):
-            error = np.abs(curr-prev)/np.abs(curr)
-        else:
-            error = np.abs(curr - prev)
+        curr = func(n)
+        error = np.abs(exact-curr)/np.abs(exact)
         if (verbose):
-            print(f"{theta:>6} {n:>6} {curr:>14.10f} {curr/T0:>14.10f} {error:>12.3e}")
-        count+=1
+            print(f"{theta:>6} {n:>6} {curr:>14.10f} {error:>12}")    
     if (verbose):
         print(f"Final n for angle {theta}: {n}\n")
-    return count,error
+    return t.count,error
 
-def K_with_simpson(theta,verbose = False, n = 2,e = "abs"):
-    error = 10000
-    curr = TWithNS(toRadian(theta),n)
+def K_with_simpson(theta,verbose = False, n = 2):
+    exact = sp.integrate.quad(K(k(toRadian(theta))),a,b)[0] #used for reference only
+    t = CountedFunction(K(k(toRadian(theta))))
+    func = lambda N : composite_simpson(t, a,b,N)
+    curr = func(n)
+    error = np.abs(exact-curr)/np.abs(exact)
     if (verbose):
-        print(f"{theta:>6} {n:>6} {curr:>14.10f} {curr/T0:>14.10f} {'-':>12}")
-    count = 0
+        print(f"{'theta':>6} {'n':>6} {'K(k)':>14} {'error':>12}")
+        print(f"{theta:>6} {n:>6} {curr:>14.10f} {error:>12}")    
     while (error > maxError):
-        prev = curr
         n*=2
-        curr = TWithNS(toRadian(theta),n)
-        if (e == "rel"):
-            error = np.abs(curr-prev)/np.abs(curr)
-        else:
-            error = np.abs(curr - prev)
+        curr = func(n)
+        error = np.abs(exact-curr)/np.abs(exact)
         if (verbose):
-            print(f"{theta:>6} {n:>6} {curr:>14.10f} {curr/T0:>14.10f} {error:>12.3e}")
-        count+=1
+            print(f"{theta:>6} {n:>6} {curr:>14.10f} {error:>12}")
     if (verbose):
         print(f"Final n for angle {theta}: {n}\n")
-    return count,error
+    return t.count,error
 
-trapezoid = K_with_trapezoid(TD,n=n,e='rel')
-simpson = K_with_simpson(TD,n=n,e='rel')
+trapezoid = K_with_trapezoid(TD,True,n)
+simpson = K_with_simpson(TD,True,n)
 print(f"for theta = 179 degrees and initial n = 16:")
 print(f"composite trapezoid takes {trapezoid[0]} evaluations, rel error = {trapezoid[1]}")
 print(f"composite simpson needs {simpson[0]} evaluations, rel error = {simpson[1]}")
 
-xplot = np.linspace(0,np.pi/2)
-yplot = K(k(toRadian(179)))(xplot)
-plt.plot(xplot,yplot,'-')
+
+trapezoid = K_with_trapezoid(TR,False,n)
+simpson = K_with_simpson(TR,False,n)
+
+xplot = np.linspace(a,b,1000)
+yplotTD = K(k(toRadian(TD)))(xplot)
+yplotTR = K(k(toRadian(TR)))(xplot)
+plt.plot(xplot, yplotTD, '-', label=r'$\theta_0 = 179^\circ$')
+plt.plot(xplot, yplotTR, '-', label=r'$\theta_0 = 10^\circ$')
 plt.xlabel("phi")
 plt.ylabel("f(phi)")
+plt.legend()
 plt.grid(True)
-plt.savefig("partAd.png")
-plt.show()
+plt.savefig("part_A_d.png")
+plt.close()
+
+xplot = np.linspace(b-0.05,b,1000)
+yplotTD = K(k(toRadian(TD)))(xplot)
+yplotTR = K(k(toRadian(TR)))(xplot)
+plt.plot(xplot, yplotTD, '-', label=r'$\theta_0 = 179^\circ$')
+plt.plot(xplot, yplotTR, '-', label=r'$\theta_0 = 10^\circ$')
+plt.xlabel("phi")
+plt.ylabel("f(phi)")
+plt.legend()
+plt.grid(True)
+plt.savefig("part_A_d_zoomed.png")
+plt.close()
+#for the error in trapezoid we need second derivative so that means we get f'b - f'a. Since both are 0, 
+#the error term for trapezoidal cancels out (in theory) so reaches the desired accuracy quickly.
+# Simpson is built to cancel the h^2 term of the trapezoid error. That term is
+# already zero here, so the error is dominated by the T(2h) term
+# It therefore behaves like a trapezoid rule with half the points, and needs
+# about twice as many evaluations for the same accuracy.
