@@ -90,7 +90,7 @@ using composite Simpson's rule, starting at n = 2 and doubling n until two succe
 The excess grows slowly at small amplitudes and very quickly near 180°. We can see that before 25°,
 the percentage is mostly less than 1%, but afterwards it shoots up to be more than 100% near 180°.
 
-The integrand is f(φ) = 1/√(1 − k²·sin²φ). At φ = π/2 its value is 1/cos(θ₀/2), which becomes large as θ₀ approaches 180°. The integrand then has a tall, narrow peak that Simpson's rule needs many panels to resolve. At small amplitudes the integrand is almost constant, so a few panels are enough.
+The integrand is f(φ) = 1/√(1 − k²·sin²φ). At φ = π/2 its value is 1/cos(θ₀/2), which becomes large as θ₀ approaches 180°. The integrand then has a tall, narrow peak that Simpson's rule needs many panels to resolve. At small amplitudes the integrand is almost constant, so a few intervals are enough.
 
 ## 3. Part (b): Time lost per day
 
@@ -117,7 +117,7 @@ Using bisection on [0.01°, 179°] with tolerance 0.01°. It took 15 iterations,
 **Result: θ₀ ≈ 22.82°.**
 
 This agrees with the estimate T/T₀ − 1 ≈ θ₀²/16 = 0.01, which gives θ₀ ≈ 0.4 rad ≈ 22.9°. This amplitude is a threshold, not the most accurate angle: the formula gets better as θ₀ gets smaller.
-It also agrees with the plot in part a, as we can see the error becoming 1 close to 25.
+It also agrees with the plot in part a, as we can see the error becoming 1% close to 25.
 
 **Why the integration error must be much smaller than the bisection tolerance.** Bisection only uses the sign of g(θ) = T/T₀ − 1.01 at the midpoint. Near the root g is small, so a quadrature error larger than |g| can flip the sign. Bisection then keeps the wrong half of the bracket and cannot undo this later.
 
@@ -143,7 +143,7 @@ n was doubled from 16 until the relative error was below 10⁻⁶.
 | Trapezoid | 512 | 1.7×10⁻⁹ | 1014 |
 | Simpson | 1024 | 5.5×10⁻¹⁰ | 2039 |
 
-This shows a 2:1 ratio, or that trapezoid in this case is twice as fast as simpson for this case.
+This shows a 2:1 ratio, or that trapezoid in this case is almost twice as fast as simpson for this case.
 
 ![Integrand for 179° and 10°](part_A_d.png)
 
@@ -179,8 +179,9 @@ Simpson's rule is (4T(h) − T(2h))/3, which is built to cancel the h² term of 
 - In Part (c), the accuracy is limited by the bisection tolerance (0.01°).
 
 AI Usage:
-Asked it to explain the Q and formulas for understanding
+Asked it to explain the Q and formulas for understanding what they represent
 Made the verbose output strings
 Helped find the exact value (suggested using scipy.integrate.quad)
 Helped with matplotlib code syntax
+Helped write docstrings and report
 estimated usage: 15%

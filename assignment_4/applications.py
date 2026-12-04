@@ -14,15 +14,66 @@ maxError = 10**-10
 #other consts
 secondsInDay = 60*60*24
 def k(theta0):
+    """Compute the modulus k = sin(theta0 / 2) used in the period integral.
+
+    Parameters:
+        theta0 (float or ndarray): Amplitude in radians.
+
+    Returns:
+        float or ndarray: The value sin(theta0 / 2).
+
+    Example:
+        >>> k(np.pi)
+        1.0
+    """
     return np.sin(theta0/2)
 
 def K(k):
+    """Build the integrand of the complete elliptic integral K(k).
+
+    Parameters:
+        k (float): |k| < 1
+
+    Returns:
+        callable: A function f(phi) that accepts a float or ndarray phi.
+
+    Example:
+        >>> K(0)(0.5)
+        1.0
+    """
     return lambda x : 1/np.sqrt(1-((k**2)*(np.sin(x))**2))
 
 def TWithNS(theta0, n):
+    """Compute the pendulum period using composite Simpson's rule with n intervals.
+
+    Parameters:
+        theta0 (float): Amplitude in radians.
+        n (int): Number of intervals. Must be even.
+
+    Returns:
+        float: Period in seconds.
+
+    Notes:
+        Uses the global constants L and G.
+
+    Example:
+        >>> TWithNS(toRadian(10), 8)   # about 2.0039
+    """
     return 4*np.sqrt(L/G)*composite_simpson(K(k(theta0)), 0, np.pi/2,n)
 
 def toRadian(deg):
+    """Convert an angle from degrees to radians.
+
+    Parameters:
+        deg (float or ndarray): Angle in degrees.
+
+    Returns:
+        float or ndarray: Angle in radians.
+
+    Example:
+        >>> toRadian(180)
+        3.141592653589793
+    """
     return np.deg2rad(deg)
 
 
@@ -31,6 +82,23 @@ print("Part (a)\n")
 thetas = [5, 10, 20, 30, 45, 60, 90, 120, 150, 170, 179]
 print(f"{'theta':>6} {'n':>6} {'T':>14} {'T/T0':>14} {'error':>12}")
 def T(theta, verbose = False):
+    """Compute the pendulum period, refining until Simpson's rule converges.
+
+    Parameters:
+        theta (float): Amplitude in degrees.
+        verbose (bool, optional): If True, print n, T, T/T0 and the change
+            for each step. Default is False.
+
+    Returns:
+        float: Period in seconds.
+
+    Notes:
+        Uses the global tolerance maxError (1e-10 at the time of part (a)
+        and (c)). 
+
+    Example:
+        >>> T(10)   # about 2.0039 (T0 is about 2.0000)
+    """
     n=2
     error = 10000
     curr = TWithNS(toRadian(theta),n)
@@ -74,6 +142,17 @@ print("part (b)\n")
 
 
 def timeLost(theta):
+    """Compute how many seconds per day the clock loses at a given amplitude.
+
+    Parameters:
+        theta (float): Amplitude in degrees.
+
+    Returns:
+        float: Seconds lost per day. Positive means the clock runs slow.
+
+    Example:
+        >>> timeLost(10)   # about 164.5 seconds per day
+    """
     #T is real time, T0 is theoretical
     #T : real time per swing
     #T0 : theoretical time per swing
@@ -113,6 +192,26 @@ maxError = 10**-6
 a = 0
 b = np.pi/2
 def K_with_trapezoid(theta,verbose = False, n = 1):
+    """Find how many evaluations the composite trapezoid rule needs for K.
+
+    Parameters:
+        theta (float): Amplitude in degrees.
+        verbose (bool, optional): If True, print n, K and the relative
+            error at each step. Default is False.
+        n (int, optional): Starting number of intervals. Default is 1.
+
+    Returns:
+        tuple: (evaluations, error), where evaluations is the total number
+        of integrand calls (cumulative across doublings) and error is the
+        final relative error.
+
+    Notes:
+        Uses the globals a, b (integration limits) and maxError (1e-6 in
+        part (d)). quad is for reference only.
+
+    Example:
+        >>> K_with_trapezoid(179, n=16)   # about (1014, 1.7e-09)
+    """
     exact = sp.integrate.quad(K(k(toRadian(theta))),a,b)[0] #used for reference only
     t = CountedFunction(K(k(toRadian(theta))))
     func = lambda N : composite_trapezoid(t, a,b,N)
@@ -132,6 +231,27 @@ def K_with_trapezoid(theta,verbose = False, n = 1):
     return t.count,error
 
 def K_with_simpson(theta,verbose = False, n = 2):
+    """Find how many evaluations composite Simpson's rule needs for K.
+
+    Parameters:
+        theta (float): Amplitude in degrees.
+        verbose (bool, optional): If True, print n, K and the relative
+            error at each step. Default is False.
+        n (int, optional): Starting number of intervals. Must be even.
+            Default is 2.
+
+    Returns:
+        tuple: (evaluations, error), where evaluations is the total number
+        of integrand calls (cumulative across doublings) and error is the
+        final relative error.
+
+    Notes:
+        Uses the globals a, b (integration limits) and maxError (1e-6 in
+        part (d)). quad is for reference only.
+
+    Example:
+        >>> K_with_simpson(179, n=16)   # about (2039, 5.5e-10)
+    """
     exact = sp.integrate.quad(K(k(toRadian(theta))),a,b)[0] #used for reference only
     t = CountedFunction(K(k(toRadian(theta))))
     func = lambda N : composite_simpson(t, a,b,N)
