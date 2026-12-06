@@ -185,3 +185,82 @@ Helped find the exact value (suggested using scipy.integrate.quad)
 Helped with matplotlib code syntax
 Helped write docstrings and report
 estimated usage: 15%
+
+
+
+# Application C: The Solar Panel
+
+## 2. Part (a): The hourly-table results
+
+
+Rule        Sampling               E (kWh)
+------------------------------------------
+Trapezoid   Hourly (60 min)        41.1600
+Simpson     Hourly (60 min)        41.3400
+
+
+## 2. Part (a): The 6-value table
+
+Rule        Sampling               E (kWh)
+------------------------------------------
+Trapezoid   Hourly (60 min)        41.1600
+Trapezoid   30 min                 41.9600
+Trapezoid   15 min                 42.4500
+Simpson     Hourly (60 min)        41.3400
+Simpson     30 min                 42.2267
+Simpson     15 min                 42.6133
+
+## 3. Part (C): The Missed Energy and rule-vs-sampling using the plot
+
+Reference E (15-min, Trapezoid) :  42.4500 kWh/day
+Hourly app E (Trapezoid)        :  41.1600 kWh/day
+Missed per day                  :   1.2900 kWh
+Missed per month (30 days)      :  38.7000 kWh
+Missed as % of reference        :     3.04 %
+
+Effect of changing the RULE (Simpson vs Trapezoid, same data):
+  Hourly data : 0.1800 kWh
+  30-min data : 0.2667 kWh
+  15-min data : 0.1633 kWh
+
+Effect of changing the SAMPLING (15-min vs hourly, same rule):
+  Trapezoid   : 1.2900 kWh
+  Simpson     : 1.2733 kWh
+
+
+## 4. Part (D): Simpson's error formula and why it doesn't help on this data.
+Simpson's rule has error
+
+E_S = −((b − a)/180) · h⁴ · f⁗(ξ), for some ξ in [a, b].
+
+With h = 0.25 h, h⁴ is only about 0.004, the formula only holds when f is four times continuously differentiable, and its size depends entirely on f⁗. P(t) is not like that:
+
+It has corners at sunrise and sunset, where P switches from 0 to a rising curve.
+
+The cloud dips and recoveries are near-vertical changes within one or two sampling steps. There f⁗ is enormous, and not really defined for the underlying signal.
+
+
+## 5. Design Decisions
+Simpson's rule needs an even number of panels of equal width, but tabulated data can have uneven spacing. simpson_data therefore splits the table into runs, which are maximal stretches of consecutive panels with the same width.
+
+The 30-minute and hourly data sets are therefore obtained by subsampling the same 15-minute arrays (t[::2], t[::4]), so all results come from one measurement and differ only in sampling density. The same function, daily_energy(t, P), applies both rules to any (t, P) pair, which guarantees that the rule is the only thing that changes when comparing data sets. For the "rule or sampling?" question in part (c), the comparison always changes one factor at a time (rule with fixed data, then data with fixed rule).
+
+
+## 6. Limitations
+
+Simpson's advantage assumes smoothness; this data has kinks and cloud jumps.
+Readings are rounded to 2 decimals, which might not be accurate.
+simpson_data falls back to trapezoid on an odd panel and needs strictly increasing x.
+The monthly figure assumes 30 identical days, which is not a deal in real life.
+
+
+## 7. AI Usage
+Asked it to explain Questions and a Skeleton code 
+Made the verbose output strings
+Generated the Syntax for the Plotting
+Helped write docstrings and report
+estimated usage: 15%
+
+## 8. Figures
+
+Solar_Panel_comparision_15_60.png
