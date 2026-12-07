@@ -1,340 +1,230 @@
-Problem 1: Composite newton cotes
+# Assignment 4: Numerical Integration
 
-(i) Validation, n = 64
+## Problem 1: Composite Newton–Cotes Rules
 
-| Integral | Exact | Trapezoid | Trapezoid error | Simpson | Simpson error |
+### (i) Validation ($n = 64$)
 
-| I1  | 2               | 1.999598388640 | 4.016e-04 | 2.000000064530 | 6.453e-08 |
-| I2  | 0.746824132812 | 0.746809163638 | 1.497e-05 | 0.746824133300 | 4.872e-10 |
-| I3  |  0.666666666667   | 0.666270811379 | 3.959e-04 | 0.666508103078 | 1.586e-04 |
+Both rules evaluate the integrand at $n + 1 = 65$ nodes (`CountedFunction`).
 
-(ii) Order of convergence
+| Integral | Exact | Trapezoid | Trap. Error | Simpson | Simp. Error |
+| --- | --- | --- | --- | --- | --- |
+| $I_1 = \int_0^\pi \sin x\,dx$ | $2$ | $1.999598388640$ | $4.016\times 10^{-4}$ | $2.000000064530$ | $6.453\times 10^{-8}$ |
+| $I_2 = \int_0^1 e^{-x^2}\,dx$ | $0.746824132812$ | $0.746809163638$ | $1.497\times 10^{-5}$ | $0.746824133300$ | $4.872\times 10^{-10}$ |
+| $I_3 = \int_0^1 \sqrt{x}\,dx$ | $0.666666666667$ | $0.666270811379$ | $3.959\times 10^{-4}$ | $0.666508103078$ | $1.586\times 10^{-4}$ |
 
-Errors for n = 2, 4, ..., 1024 are plotted against h on axes in convergence.png.
+### (ii) Order of Convergence ($n = 2, 4, \dots, 1024$)
 
-| Integral | p (trapezoid) | p (Simpson) |
+![Order of convergence](convergence.png)
 
-| I1 | 2.00 | 4.02 |
-| I2 | 2.00 | 3.99 |
-| I3 | 1.48 | 1.50 |
+| Integral | Observed $p$ (Trapezoid) | Observed $p$ (Simpson) |
+| --- | --- | --- |
+| $I_1$ | $2.00$ | $4.02$ |
+| $I_2$ | $2.00$ | $3.99$ |
+| $I_3$ | $1.48$ | $1.50$ |
 
-error formulas are
+The theoretical error bounds are:
 
-- E_trap = −(b−a)/12 · h^2 · f″(mew)
-- E_simpson = −(b−a)/180 · h^2 · f⁽4⁾(mew)
+$$E_T = -\frac{b-a}{12}\,h^2 f''(\mu), \qquad E_S = -\frac{b-a}{180}\,h^4 f^{(4)}(\mu), \qquad \mu \in (a, b).$$
 
-For I1 and I2, f is smooth, so f″ and f⁽⁴⁾ are bounded on [a, b] and the rules show their theoretical orders of 2 and 4.
+- **$I_1$ and $I_2$:** The integrands are smooth, so $f''$ and $f^{(4)}$ are bounded on $[a, b]$ and both rules achieve their theoretical orders $p \approx 2$ and $p \approx 4$.
+- **$I_3$:** For $f(x) = \sqrt{x}$, $f''(x) = -\frac{1}{4}x^{-3/2}$ and $f^{(4)}(x) = -\frac{15}{16}x^{-7/2}$ both blow up at $x = 0$. Because $f$ is not sufficiently differentiable with bounded derivatives on $[0, 1]$, the error-formula assumption fails and both rules drop to $p \approx 1.5$.
 
-For I3, f(x) = root(x) has f″(x) = −1/4 x^(−3/2) and f⁽⁴⁾(x) = x^(−7/2). Both blow up at x = 0. The assumption that f is sufficiently differentiable with bounded derivatives on the whole interval fails.
-(iii) Exactness
+### (iii) Exactness ($n = 2$ on $[0, 2]$, $h = 1$)
 
-With n = 2 on [0, 2],h = 1.
-
-| Function | Simpson | Exact | Error |
-
-| x^3 | 4.000000000000 | 4 | 0 |
-| x^4 | 6.666666666667 | 6.4 | 2.667e-01 |
-
-In simpsons rule we approximate by integrating a quadratic, so you would expect it to be exact only up to degree 2. But it is also exact for cubics because of symmetry.
-the error from the x³ part of the function is positive on one side of the midpoint and negative on the other, so the two cancel out.
-
-AI Usage Declaration problem 1
-model used: gemini 4 hydrogen
-for: help in CountedFunction wrapper class, generating docstrings for all functions and the if main block
-test cases. 30%
-
-Design Decisions
-
-Detecting runs of equal spacing in simpson_data
-
-I compute all subinterval widths,  run starts at one subinterval and keeps growing while the next subinterval has the same width as the first one. Each run is then integrated on its own. If a run has an even number of panels then simpson's rule is used on all of it. If it has an odd number then simpson's rule is used on all except the last subinterval, trapezoidal rule is used on the last remaining subinterval.
-
-Counting function evaluations
-
-CountedFunction wraps the integrand and on every call adds the number of input points to a counter. Both rules call f once on the whole array of nodes, so each uses n + 1 evaluations
-
-# Application A: The Pendulum Clock
-
-## 1. Setup
-
-The exact period of a pendulum is
-
-T = 4·√(L/g)·K(k), with k = sin(θ₀/2) and K(k) = ∫₀^(π/2) dφ / √(1 − k²·sin²φ).
-
-The small-angle formula gives T₀ = 2π·√(L/g) ≈ 2.000 s (L = 0.994 m, g = 9.81 m/s²). For small k, K ≈ π/2, so
-
-T/T₀ = 2K(k)/π,
-
-which is always greater than 1. The real pendulum is slower than the formula predicts, so the clock loses time.
-
-## 2. Part (a): T/T₀ for different amplitudes
-
-using composite Simpson's rule, starting at n = 2 and doubling n until two successive results differ by less than 10⁻¹⁰.
-
-| θ₀ (°) | Final n | T/T₀ | % by which T exceeds T₀ |
+| Function | Simpson | Exact | Absolute Error |
 | --- | --- | --- | --- |
-| 5 | 8 | 1.0004762 | 0.048 |
-| 10 | 8 | 1.0019072 | 0.191 |
-| 20 | 16 | 1.0076690 | 0.767 |
-| 30 | 16 | 1.0174088 | 1.741 |
-| 45 | 16 | 1.0399733 | 3.997 |
-| 60 | 32 | 1.0731820 | 7.318 |
-| 90 | 32 | 1.1803406 | 18.034 |
-| 120 | 64 | 1.3728805 | 37.288 |
-| 150 | 128 | 1.7622037 | 76.220 |
-| 170 | 256 | 2.4393627 | 143.936 |
-| 179 | 4096 | 3.9010652 | 290.107 |
+| $x^3$ | $4.000000000000$ | $4$ | $0$ |
+| $x^4$ | $6.666666666667$ | $6.4$ | $2.667\times 10^{-1}$ |
+
+Although Simpson's rule integrates a quadratic interpolant, symmetry about the midpoint causes the positive and negative errors from the cubic term to cancel out (equivalently, $(x^3)^{(4)} = 0$ in $E_S$). For $x^4$, $f^{(4)}(x) = 24 \ne 0$, so the error is nonzero.
+
+---
+
+## Problem 2: Real-World Applications
+
+### Application A: Pendulum Clock (Horology)
+
+**Method Choice:** `composite_simpson` is chosen as the primary method because the integrand $f(\varphi) = (1 - k^2\sin^2\varphi)^{-1/2}$ is an explicit smooth analytic function on $[0, \pi/2]$, allowing $O(h^4)$ accuracy with far fewer panels at moderate amplitudes. It is compared against `composite_trapezoid` in part (d).
+
+With $L = 0.994\text{ m}$, $g = 9.81\text{ m/s}^2$, $T_0 = 2\pi\sqrt{L/g} \approx 2.000\text{ s}$, and $k = \sin(\theta_0/2)$:
+
+$$\frac{T}{T_0} = \frac{2}{\pi} K(k), \qquad K(k) = \int_0^{\pi/2} \frac{d\varphi}{\sqrt{1 - k^2\sin^2\varphi}}.$$
+
+#### (a) $T/T_0$ across Amplitudes
+
+Doubling $n$ from $2$ until successive estimates agree within $10^{-10}$:
+
+| $\theta_0$ ($^\circ$) | Final $n$ | $T/T_0$ | % by which $T$ exceeds $T_0$ |
+| --- | --- | --- | --- |
+| $5$ | $8$ | $1.0004762$ | $0.048$ |
+| $10$ | $8$ | $1.0019072$ | $0.191$ |
+| $20$ | $16$ | $1.0076690$ | $0.767$ |
+| $30$ | $16$ | $1.0174088$ | $1.741$ |
+| $45$ | $16$ | $1.0399733$ | $3.997$ |
+| $60$ | $32$ | $1.0731820$ | $7.318$ |
+| $90$ | $32$ | $1.1803406$ | $18.034$ |
+| $120$ | $64$ | $1.3728805$ | $37.288$ |
+| $150$ | $128$ | $1.7622037$ | $76.220$ |
+| $170$ | $256$ | $2.4393627$ | $143.936$ |
+| $179$ | $4096$ | $3.9010652$ | $290.107$ |
 
 ![Percentage by which T exceeds T0](part_A_a.png)
 
-The excess grows slowly at small amplitudes and very quickly near 180°. We can see that before 25°,
-the percentage is mostly less than 1%, but afterwards it shoots up to be more than 100% near 180°.
+The excess stays below $1\%$ up to $\sim 23^\circ$ and then climbs rapidly past $100\%$ near $180^\circ$. At $\varphi = \pi/2$, the integrand peaks at $1/\cos(\theta_0/2)$; as $\theta_0 \to 180^\circ$, this creates a tall, narrow peak that requires large $n$ to resolve.
 
-The integrand is f(φ) = 1/√(1 − k²·sin²φ). At φ = π/2 its value is 1/cos(θ₀/2), which becomes large as θ₀ approaches 180°. The integrand then has a tall, narrow peak that Simpson's rule needs many panels to resolve. At small amplitudes the integrand is almost constant, so a few intervals are enough.
+#### (b) Time Lost per Day and per Week
 
-## 3. Part (b): Time lost per day
-
-Time lost per day = 86400 × (1 − T₀/T).
+Using $\text{loss/day} = 86400 \times (1 - T_0/T)$:
 
 | Amplitude | Lost per day | Lost per week |
 | --- | --- | --- |
-| 10° | 164.5 s | 1151 s (19.2 min) |
-| 4° | 26.3 s | 184 s (3.1 min) |
+| $10^\circ$ | $164.5\text{ s}$ | $1151\text{ s}$ ($19.2\text{ min}$) |
+| $4^\circ$ | $26.3\text{ s}$ | $184\text{ s}$ ($3.1\text{ min}$) |
 
-At 10° the customer would certainly notice, since the clock is almost 20 minutes slow after a week. At 4° the loss is about 3 minutes a week. This is small, but anyone who compares the clock with a reference would still notice it. A tiny relative error (0.19% at 10°) becomes a large absolute error because it repeats on every swing.
+At $10^\circ$, a customer would definitely notice losing nearly $20\text{ min}$ in a week. At $4^\circ$, the $3.1\text{ min}$ weekly drift is much smaller, though still noticeable if checked against an accurate reference.
 
-## 4. Part (c): Amplitude where the small-angle formula is 1% wrong
+#### (c) Amplitude for $1\%$ Error
 
-We know that
-T = T0 + error
-error = T-T0
-(T-T0)/T0 = 0.01
-T = 1.01T0
-T/T0 = 1.01
-so T(θ)/T₀ − 1.01 = 0.
-Using bisection on [0.01°, 179°] with tolerance 0.01°. It took 15 iterations, and the final bracket was [22.810°, 22.821°].
+Solving $g(\theta_0) = T(\theta_0)/T_0 - 1.01 = 0$ via bisection on $[0.01^\circ, 179^\circ]$ with tolerance $0.01^\circ$ took $15$ iterations, giving final bracket $[22.810^\circ, 22.821^\circ]$ and root **$\theta_0 \approx 22.82^\circ$**. This matches the small-angle approximation $T/T_0 - 1 \approx \theta_0^2/16 = 0.01 \implies \theta_0 \approx 0.4\text{ rad} \approx 22.9^\circ$.
 
-**Result: θ₀ ≈ 22.82°.**
+**Why integration error must be $\ll$ bisection tolerance:** Bisection relies strictly on the sign of $g(\theta_0)$ at each midpoint. Near the root, $g$ is small ($g' \approx 9\times 10^{-4}\text{ deg}^{-1}$), so a $0.01^\circ$ change corresponds to $|g| \approx 9\times 10^{-6}$. Any integration error larger than $|g|$ can flip the sign and send bisection into the wrong half-interval. Integrating to $10^{-10} \ll 9\times 10^{-6}$ keeps bisection's tolerance as the sole limiting error.
 
-This agrees with the estimate T/T₀ − 1 ≈ θ₀²/16 = 0.01, which gives θ₀ ≈ 0.4 rad ≈ 22.9°. This amplitude is a threshold, not the most accurate angle: the formula gets better as θ₀ gets smaller.
-It also agrees with the plot in part a, as we can see the error becoming 1% close to 25.
+#### (d) The $\theta_0 = 179^\circ$ Case
 
-**Why the integration error must be much smaller than the bisection tolerance.** Bisection only uses the sign of g(θ) = T/T₀ − 1.01 at the midpoint. Near the root g is small, so a quadrature error larger than |g| can flip the sign. Bisection then keeps the wrong half of the bracket and cannot undo this later.
+Using `scipy.integrate.quad` as reference ($K \approx 6.1278$):
 
-The quadrature error ε shifts the computed root by about ε/|g′|, where g′ ≈ 9×10⁻⁴ per degree near the root. This shift must be much smaller than 0.01°, so that bisection's own tolerance is the main source of error. A 0.01° tolerance corresponds to a function value of about 9×10⁻⁶. The integrator converges to 10⁻¹⁰, far below this, so the quadrature error does not affect the result.
-
-## 5. Part (d): The 179° case
-
-### Relative errors at n = 16
-
-The reference value K ≈ 6.1278 comes from `scipy.integrate.quad`.
-
-| Rule | Relative error at n = 16 |
-| --- | --- |
-| Trapezoid | 0.503 |
-| Simpson | 0.235 |
-
-### Evaluations needed for relative error below 10⁻⁶
-
-n was doubled from 16 until the relative error was below 10⁻⁶.
-
-| Rule | Final n | Final relative error | Total evaluations |
-| --- | --- | --- | --- |
-| Trapezoid | 512 | 1.7×10⁻⁹ | 1014 |
-| Simpson | 1024 | 5.5×10⁻¹⁰ | 2039 |
-
-This shows a 2:1 ratio, or that trapezoid in this case is almost twice as fast as simpson for this case.
+| Rule | Relative Error at $n = 16$ | Final $n$ (rel. err. $< 10^{-6}$) | Final Rel. Error | Total Evaluations |
+| --- | --- | --- | --- | --- |
+| `composite_trapezoid` | $0.503$ | $512$ | $1.7\times 10^{-9}$ | $1014$ |
+| `composite_simpson` | $0.235$ | $1024$ | $5.5\times 10^{-10}$ | $2039$ |
 
 ![Integrand for 179° and 10°](part_A_d.png)
 
 ![Integrand near φ = π/2](part_A_d_zoomed.png)
 
-### Why 179° is harder than 10°
+- **Why $179^\circ$ is harder than $10^\circ$:** At $10^\circ$ the integrand is nearly flat, whereas at $179^\circ$ it spikes sharply near $\varphi = \pi/2$ (up to $\sim 114.6$), requiring a very small step $h$ to resolve the peak.
+- **Why trapezoid needs fewer evaluations than Simpson:** Differentiating gives $f'(\varphi) = k^2 \sin\varphi \cos\varphi (1 - k^2\sin^2\varphi)^{-3/2}$, so $f'(0) = 0$ and $f'(\pi/2) = 0$. In Euler–Maclaurin expansion, the leading $O(h^2)$ error of composite trapezoid is proportional to $h^2[f'(\pi/2) - f'(0)] = 0$, so that term vanishes and trapezoid converges much faster than $O(h^2)$. Because Simpson's rule is $S(h) = \frac{4T(h) - T(2h)}{3}$, designed to cancel an $O(h^2)$ term that is already absent, its error is dominated by the coarser $T(2h)$ estimate—requiring twice as many evaluations ($2039$ vs $1014$).
 
-As observed in the graph, at 10° the graph is almost flat, so its easier to compute there than at 179°, which peaks at pi/2 but in a very small interval, so to capture it accurately we need a small h.
+---
 
-### Why the trapezoidal rule needs fewer evaluations than Simpson's
+### Application B: Cardiac Output (Cardiology)
 
-The derivative is
+**Method Choice:** `simpson_data` is chosen as the primary method because $c(t)$ is discrete sensor data sampled on a piecewise-uniform grid ($1\text{ s}$ then $2\text{ s}$) where both runs happen to have even panel counts, giving full fourth-order composite Simpson accuracy with zero leftover panels. `trapezoid_data` is used as a robust second-order cross-check around the sharp rise between $t = 2\text{ s}$ and $3\text{ s}$.
 
-f′(φ) = k²·sin φ·cos φ·(1 − k²·sin²φ)^(−3/2),
-
-so f′(0) = 0 and f′(π/2) = 0.
-
-Summing the single-panel trapezoid errors (which involve f″) over all panels gives a leading error term proportional to h²·[f′(b) − f′(a)]. Both derivatives are zero, so this term cancels (in theory). The trapezoid error is not exactly zero, but it falls much faster than the usual factor of 4 per doubling.
-
-Simpson's rule is (4T(h) − T(2h))/3, which is built to cancel the h² term of the trapezoid error. That term is already zero here, so Simpson gains nothing. Its error is dominated by the coarser trapezoid sum T(2h). It therefore behaves like a trapezoid rule with half the points and needs about twice as many evaluations.
-
-## 6. Design Decisions
-
-- **Convergence in Part (d):** For the exact value reference, `scipy.integrate.quad` was used and doubling n stopped when the relative error was below 10⁻⁶.
-- **Counting evaluations:** The integrand is wrapped in a `CountedFunction` that increments a counter on every call. One wrapper is shared across all doublings for a rule, so the counts are cumulative.
-
-## 7. Limitations
-
-- The stopping rule in Part (a) uses the difference between successive estimates, which can be fooled on a coarse grid (seen at 179°).
-- Old function values are not reused when n doubles, so more evaluations are made than necessary.
-- A fixed uniform grid wastes points where the integrand is flat. An adaptive method would handle the sharp peak near 180° better.
-- Part (d) needs a reference value from `quad`, which is not available when the true answer is unknown.
-- In Part (c), the accuracy is limited by the bisection tolerance (0.01°).
-
-AI Usage:
-Asked it to explain the Q and formulas for understanding what they represent
-Made the verbose output strings
-Helped find the exact value (suggested using scipy.integrate.quad)
-Helped with matplotlib code syntax
-Helped write docstrings and report
-estimated usage: 15%
-
-# Application B: Measuring a Patient's Heart (Cardiology)
-
-## 1. Method Selection
-
-Because the arterial dye concentration $c(t)$ is given only as discrete sensor readings on a **piecewise-uniform** grid ($h = 1\text{ s}$ on $[0, 12]\text{ s}$ and $h = 2\text{ s}$ on $[12, 24]\text{ s}$), we must use the tabulated-data integrators `simpson_data` and `trapezoid_data`.
-
-- **`simpson_data` (primary choice):** Both uniform-spacing stretches happen to have an even number of panels (12 panels on $[0, 12]$ and 6 panels on $[12, 24]$), so `simpson_data` applies fourth-order composite Simpson's rule across the entire domain with zero leftover trapezoidal panels, which captures the smooth washout curve more accurately.
-- **`trapezoid_data` (cross-check):** Because the concentration jumps sharply from $0.00$ to $2.42\text{ mg/L}$ between $t = 2\text{ s}$ and $t = 3\text{ s}$ and sensor values are rounded to $0.01\text{ mg/L}$, the second-order trapezoidal rule provides a robust, non-oscillatory comparison.
-
-## 2. Part (a): Integral, Cardiac Output, and Detected Runs
+#### (a) Integral, Cardiac Output, and Detected Runs
 
 Using $D = 5.0\text{ mg}$ and $\text{CO} = \frac{60 D}{\int_0^{24} c(t)\,dt}$:
 
-| Method | $\int_0^{24} c(t)\,dt$ ($\text{mg}\cdot\text{s/L}$) | Cardiac Output $\text{CO}$ ($\text{L/min}$) |
+| Method | $\int_0^{24} c(t)\,dt$ ($\text{mg}\cdot\text{s/L}$) | Cardiac Output ($\text{L/min}$) |
 | --- | --- | --- |
 | `trapezoid_data` | $49.5150$ | $6.0588$ |
 | `simpson_data` | $49.4300$ | $6.0692$ |
 
-Runs detected by `simpson_data`:
+Detected runs in `simpson_data`:
+- **Run 1:** $t \in [0.0, 12.0]\text{ s}$, $h = 1.0\text{ s}$, $12$ panels (even — composite Simpson).
+- **Run 2:** $t \in [12.0, 24.0]\text{ s}$, $h = 2.0\text{ s}$, $6$ panels (even — composite Simpson).
+- **Leftover trapezoidal panels:** $0$.
 
-- **Run 1:** $t \in [0.0, 12.0]\text{ s}$, step size $h = 1.0\text{ s}$, $n_{\text{panels}} = 12$ (even — full composite Simpson)
-- **Run 2:** $t \in [12.0, 24.0]\text{ s}$, step size $h = 2.0\text{ s}$, $n_{\text{panels}} = 6$ (even — full composite Simpson)
-- **Leftover trapezoidal panels:** $0$
+Both estimates ($\approx 6.06\text{–}6.07\text{ L/min}$) lie in the normal adult range ($4\text{–}8\text{ L/min}$).
 
-Both estimates ($\approx 6.06\text{–}6.07\text{ L/min}$) sit comfortably within the normal adult cardiac output range of $4\text{–}8\text{ L/min}$.
+#### (b) Effect of Assuming Uniform $1\text{ s}$ Spacing
 
-## 3. Part (b): Effect of Assuming Uniform 1 s Spacing
+Treating all $19$ readings as $1\text{ s}$ apart ($t = 0,\dots,18\text{ s}$) compresses the $2\text{ s}$ washout tail to half its true duration:
 
-If a junior programmer ignores the change in sampling rate after $t = 12\text{ s}$ and treats all 19 readings as uniformly spaced $1\text{ s}$ apart ($t = 0, 1, \dots, 18\text{ s}$), the tail from $12\text{ s}$ to $24\text{ s}$ is compressed to half its true duration:
-
-| Method | Wrong Integral ($\text{mg}\cdot\text{s/L}$) | Wrong $\text{CO}$ ($\text{L/min}$) | Percentage Error vs. Correct Rule |
+| Method | Wrong Integral ($\text{mg}\cdot\text{s/L}$) | Wrong $\text{CO}$ ($\text{L/min}$) | Error vs. Correct Rule |
 | --- | --- | --- | --- |
 | `trapezoid_data` | $47.8600$ | $6.2683$ | $+3.46\%$ |
 | `simpson_data` | $47.8667$ | $6.2674$ | $+3.27\%$ |
 
-**Could this change a clinical decision?**
+**Clinical impact:** For this patient, both $\approx 6.06$ and $\approx 6.27\text{ L/min}$ remain comfortably normal. In general, however, it **could** alter a clinical decision: for a borderline or low-CO patient with slow dye clearance (large tail area for $t > 12\text{ s}$), halving the tail panel widths would inflate $\text{CO}$ much more and could mask abnormally low cardiac output.
 
-- **For this patient:** Probably not, because both $\approx 6.06\text{ L/min}$ and $\approx 6.27\text{ L/min}$ lie well inside the normal $4\text{–}8\text{ L/min}$ range.
-- **In general:** Yes, it **could**. For a borderline patient near $4\text{ L/min}$, or a patient with low cardiac output where dye clears slowly and a much larger fraction of the total area resides in the $t > 12\text{ s}$ tail, halving the tail panel widths would severely underestimate $\int c(t)\,dt$ and inflate $\text{CO}$ by far more than $3.5\%$. That could push a dangerously low reading into the normal range and mask heart failure.
+#### (c) Why `composite_simpson` Cannot Be Applied Directly
 
-## 4. Part (c): Why `composite_simpson` Cannot Be Applied Directly (and Why Spacing Cannot Be Halved)
+`composite_simpson(f, a, b, n)` requires a callable $f(t)$ evaluable on a single uniform grid over $[0, 24]$, whereas here we only have fixed discrete readings whose step size switches from $1\text{ s}$ to $2\text{ s}$ at $t = 12\text{ s}$. `simpson_data` handles this by splitting the table into equal-spacing runs. Spacing cannot be halved retroactively because no physical measurements exist at intermediate times (e.g., $t = 13, 15,\dots\text{ s}$); obtaining smaller $h$ would require re-sampling the patient.
 
-- **Why `composite_simpson(f, a, b, n)` fails here:** `composite_simpson` expects a callable Python function $f(t)$ that it can evaluate at any uniform grid $t_j = a + jh$ over $[0, 24]$. In this problem we have no formula for $c(t)$—only 19 fixed arterial measurements whose spacing changes from $1\text{ s}$ to $2\text{ s}$ at $t = 12\text{ s}$. Applying `composite_simpson` would require passing a uniform $n$, which either misses the measured nodes or misrepresents the $2\text{ s}$ tail. `simpson_data` solves this by automatically splitting the table into runs of equal spacing.
-- **Can we halve the spacing to improve accuracy?** No. Unlike Problem 1, where $f(x)$ could be evaluated at arbitrarily fine $h$, the clinical data has already been recorded. Intermediate concentrations (e.g., at $t = 13, 15, \dots\text{ s}$) do not exist in the dataset; interpolating between existing points only reproduces an algebraic approximation of the same points without adding real physiological information. Reducing $h$ would require repeating the experiment with a higher sensor sampling rate.
+#### (d) Rounding Error Bound
 
-## 5. Part (d): Rounding Error Bound and Comparison of Rules
+Each reading is rounded to $0.01\text{ mg/L}$, so $|\delta c_i| \le 0.005\text{ mg/L}$. Since both rules have non-negative weights summing to $b - a = 24\text{ s}$:
 
-Each concentration reading $c_i$ is rounded to $0.01\text{ mg/L}$, so its rounding error satisfies $|\delta c_i| \le 0.005\text{ mg/L}$.
+$$|\delta I| \le 0.005 \times 24 = 0.1200\ \text{mg}\cdot\text{s/L}, \qquad \Delta\text{CO} \approx \frac{60D}{I^2}|\delta I| \approx \pm 0.0147\ \text{L/min}.$$
 
-Both `trapezoid_data` and `simpson_data` (over runs with even panel counts) compute linear combinations $I = \sum_{i} w_i c_i$ whose quadrature weights $w_i$ are all strictly positive and sum to the total interval length $b - a = 24\text{ s}$. Therefore, the worst-case rounding error in the integral is bounded by:
-$$|\delta I| \le \sum_i |w_i|\,|\delta c_i| \le 0.005 \sum_i w_i = 0.005 \times 24 = 0.12\ \text{mg}\cdot\text{s/L}.$$
-*(Even if the four exact-zero readings at $t = 0, 1, 2, 24\text{ s}$ are treated as unrounded, the bound remains $0.1025\ \text{mg}\cdot\text{s/L}$ for trapezoid and $0.1050\ \text{mg}\cdot\text{s/L}$ for Simpson.)*
+Comparing the two rules: $|I_{\text{trap}} - I_{\text{simp}}| = 0.0850\text{ mg}\cdot\text{s/L}$ ($|\Delta\text{CO}| = 0.0104\text{ L/min}$, or $0.17\%$). Because $0.0850 < 0.1200$, the difference between the rules is smaller than the rounding uncertainty and is **not meaningful**.
 
-Propagating $|\delta I| \le 0.12\ \text{mg}\cdot\text{s/L}$ into cardiac output gives:
-$$\Delta \text{CO} \approx \frac{60 D}{I^2}\,|\delta I| \approx \frac{300}{49.43^2}(0.12) \approx \pm 0.0147\ \text{L/min}$$
-(corresponding to the interval $[6.0545, 6.0840]\ \text{L/min}$ around Simpson's estimate).
+---
 
-Comparing this bound with the actual difference between the two integration rules:
+### Application C: Solar Panel Energy (Renewable Energy)
 
-- $|I_{\text{trap}} - I_{\text{simp}}| = |49.5150 - 49.4300| = 0.0850\ \text{mg}\cdot\text{s/L}$
-- $|\text{CO}_{\text{trap}} - \text{CO}_{\text{simp}}| = |6.0588 - 6.0692| = 0.0104\ \text{L/min}$ ($0.17\%$)
+**Method Choice:** `trapezoid_data` is chosen as the primary method because the inverter data is discrete, non-smooth tabulated readings with sharp sunrise/sunset corners and abrupt cloud transients where piecewise-linear interpolation is safer than higher-order polynomials. `simpson_data` is computed alongside it for comparison.
 
-**Conclusion:** Because the rule-to-rule difference ($0.0850\ \text{mg}\cdot\text{s/L}$, or $0.0104\ \text{L/min}$) is **smaller** than the worst-case sensor rounding bound ($0.1200\ \text{mg}\cdot\text{s/L}$, or $\pm 0.0147\ \text{L/min}$), the discrepancy between `trapezoid_data` and `simpson_data` is buried inside measurement rounding noise and is **not meaningful**.
+#### (a) & (b) Daily Energy Estimates
 
-## 6. Design Decisions & Limitations (Application B)
+| Rule | Sampling | $E$ (kWh) |
+| --- | --- | --- |
+| `trapezoid_data` | Hourly ($60\text{ min}$) | $41.1600$ |
+| `trapezoid_data` | $30\text{ min}$ | $41.9600$ |
+| `trapezoid_data` | $15\text{ min}$ | $42.4500$ |
+| `simpson_data` | Hourly ($60\text{ min}$) | $41.3400$ |
+| `simpson_data` | $30\text{ min}$ | $42.2267$ |
+| `simpson_data` | $15\text{ min}$ | $42.6133$ |
 
-- **Design Decisions:** `cardiac_output(t, c, dose_mg=5.0)` and `rounding_error_bound(t, rounding_step=0.01)` accept arrays and parameters rather than hard-coding the cardiology table, validate inputs with explicit `ValueError` checks, and delegate spacing-run detection directly to `simpson_data`.
-- **Limitations:** Accuracy is bounded by the fixed clinical sampling rate (especially the sharp rise between $t = 2\text{ s}$ and $t = 3\text{ s}$ where $c$ jumps from $0.00$ to $2.42\text{ mg/L}$), sensor quantization ($0.01\text{ mg/L}$), and truncation at $t = 24\text{ s}$ (assuming full dye washout and no recirculation peak).
+![Solar power output: 15-minute log vs hourly readings](Solar_Panel_comparision_15_60.png)
 
-## 7. AI Usage (Application B)
+#### (c) Missed Energy: Rule vs. Sampling
 
-Asked it to explain Questions and a Skeleton code
-Made the verbose output strings
-Generated the Syntax for the Plotting
-Helped write docstrings and report
-estimated usage: 30%
+Using the $15\text{-min}$ trapezoid value ($42.4500\text{ kWh/day}$) as reference:
 
-# Application C: The Solar Panel
+- **Hourly app ($41.1600\text{ kWh/day}$):** misses **$1.2900\text{ kWh/day}$** ($3.04\%$), or **$38.7000\text{ kWh/month}$** over $30$ similar days.
+- **Rule effect** (Simpson vs. Trapezoid on same data): $0.1800\text{ kWh}$ (hourly), $0.2667\text{ kWh}$ ($30\text{-min}$), $0.1633\text{ kWh}$ ($15\text{-min}$).
+- **Sampling effect** ($15\text{-min}$ vs. hourly with same rule): $1.2900\text{ kWh}$ (Trapezoid), $1.2733\text{ kWh}$ (Simpson).
 
-## 2. Part (a): The hourly-table results
+The deficit is overwhelmingly due to **sampling**, not the integration rule. As the plot shows, the hourly timestamps at $11{:}00$ and $14{:}00$ happen to land near the bottom of deep cloud dips, so straight lines between hourly points cut straight across the bright sunny recoveries ($>5\text{ kW}$) in between.
 
-Rule        Sampling               E (kWh)
-------------------------------------------
+#### (d) Why Simpson's Fourth-Order Formula Doesn't Help Here
 
-Trapezoid   Hourly (60 min)        41.1600
-Simpson     Hourly (60 min)        41.3400
+Simpson's error formula $E_S = -\frac{b-a}{180}\,h^4 f^{(4)}(\xi)$ requires $P(t)$ to be four times continuously differentiable. Even though $h = 0.25\text{ h}$ gives $h^4 \approx 0.0039$, $P(t)$ violates smoothness at:
+- **Sunrise and sunset corners** ($t \approx 6.25\text{ h}$ and $19.00\text{ h}$), where $P$ switches abruptly between $0$ and a sloped curve.
+- **Cloud edges** (e.g., $10{:}15$–$11{:}15$ and $13{:}30$–$14{:}15$), where power drops and rebounds by $>3\text{ kW}$ in a single $15\text{-min}$ step.
 
-## 2. Part (a): The 6-value table
+At these kinks and near-vertical jumps, $P^{(4)}$ is huge or undefined, so higher-order polynomial fitting offers no automatic accuracy advantage over the trapezoidal rule.
 
-Rule        Sampling               E (kWh)
-------------------------------------------
+---
 
-Trapezoid   Hourly (60 min)        41.1600
-Trapezoid   30 min                 41.9600
-Trapezoid   15 min                 42.4500
-Simpson     Hourly (60 min)        41.3400
-Simpson     30 min                 42.2267
-Simpson     15 min                 42.6133
+## Design Decisions
 
-## 3. Part (C): The Missed Energy and rule-vs-sampling using the plot
+- **Detecting equal-spacing runs (`simpson_data`):** Panel widths `np.diff(x)` are grouped into maximal runs where consecutive widths match the run's first width within relative tolerance `spacing_rtol = 1e-9` via `math.isclose`. On each run, composite Simpson integrates the largest even number of panels, and `trapezoid` handles any single leftover odd panel.
+- **Convergence when doubling $n$:** In Application A(a), $n$ doubles from $2$ until $|T_n - T_{n/2}| \le 10^{-10}$. In Application A(d), $n$ doubles from $16$ until relative error against `scipy.integrate.quad` is $< 10^{-6}$.
+- **Counting function evaluations:** `CountedFunction` wraps $f$ and adds `np.asarray(x).size` per call. Vectorized integrators evaluate all $n + 1$ nodes in one call; in Application A(d), one wrapper is shared across doublings so counts are cumulative.
+- **Application structure:** `cardiac_output`, `rounding_error_bound`, and `daily_energy` accept arrays and parameters rather than hard-coded inputs; $30\text{-min}$ solar data is sliced directly from the $15\text{-min}$ array (`t[::2], P[::2]`).
 
-Reference E (15-min, Trapezoid) :  42.4500 kWh/day
-Hourly app E (Trapezoid)        :  41.1600 kWh/day
-Missed per day                  :   1.2900 kWh
-Missed per month (30 days)      :  38.7000 kWh
-Missed as % of reference        :     3.04 %
+---
 
-Effect of changing the RULE (Simpson vs Trapezoid, same data):
-  Hourly data : 0.1800 kWh
-  30-min data : 0.2667 kWh
-  15-min data : 0.1633 kWh
+## Method-Selection Summary
 
-Effect of changing the SAMPLING (15-min vs hourly, same rule):
-  Trapezoid   : 1.2900 kWh
-  Simpson     : 1.2733 kWh
+| Problem Type | Condition / Signal Behavior | Recommended Rule | Why |
+| --- | --- | --- | --- |
+| **Analytic callable $f(x)$** | Smooth ($C^4$) on $[a, b]$ | `composite_simpson` | $O(h^4)$ error reaches high accuracy with far fewer evaluations. |
+| **Analytic callable $f(x)$** | Smooth & periodic, or $f'(a) = f'(b)$ | `composite_trapezoid` | Leading $O(h^2)$ boundary term cancels; avoids wasted $T(2h)$ cost in Simpson. |
+| **Analytic callable $f(x)$** | Derivative singularity, kinks, or sharp spikes | `composite_trapezoid` (or adaptive) | $O(h^4)$ advantage breaks down; lower-order rule is simpler and equally/more reliable. |
+| **Tabulated data $(x_i, y_i)$** | Piecewise-uniform spacing, smooth curve, mostly even runs | `simpson_data` | Automatically detects equal-spacing runs; uses $O(h^4)$ where valid and trapezoid on leftovers. |
+| **Tabulated data $(x_i, y_i)$** | Irregular spacing, noisy/rounded data, or jumps/corners | `trapezoid_data` | Handles arbitrary spacing cleanly without polynomial overshoot; error bounded directly by spacing & noise. |
 
-## 4. Part (D): Simpson's error formula and why it doesn't help on this data
+---
 
-Simpson's rule has error
+## Limitations
 
-E_S = −((b − a)/180) · h⁴ · f⁗(ξ), for some ξ in [a, b].
+- **Stopping & reuse:** Successive-difference stopping can terminate prematurely on coarse grids, and doubling $n$ recomputes all $n+1$ nodes instead of reusing the existing $n/2 + 1$ evaluations.
+- **Uniform grids:** Fixed uniform panels waste evaluations on flat regions when resolving localized peaks ($\theta_0 = 179^\circ$) or endpoint singularities ($\sqrt{x}$).
+- **Tabulated data constraints:** `simpson_data` requires strictly increasing $x$ and falls back to trapezoidal panels on odd runs or non-uniform spacing; fixed sampling density, rounding noise, and non-smooth jumps limit accuracy regardless of rule order.
+- **Application-specific:** Application A(d) relies on `scipy.integrate.quad` as a ground-truth reference, Application A(c) is bounded by the $0.01^\circ$ bisection tolerance, and Application C's monthly projection assumes $30$ identical days.
 
-With h = 0.25 h, h⁴ is only about 0.004, the formula only holds when f is four times continuously differentiable, and its size depends entirely on f⁗. P(t) is not like that:
+---
 
-It has corners at sunrise and sunset, where P switches from 0 to a rising curve.
+## Mandatory AI Usage Declaration
 
-The cloud dips and recoveries are near-vertical changes within one or two sampling steps. There f⁗ is enormous, and not really defined for the underlying signal.
-
-## 5. Design Decisions
-
-Simpson's rule needs an even number of panels of equal width, but tabulated data can have uneven spacing. simpson_data therefore splits the table into runs, which are maximal stretches of consecutive panels with the same width.
-
-The 30-minute and hourly data sets are therefore obtained by subsampling the same 15-minute arrays (t[::2], t[::4]), so all results come from one measurement and differ only in sampling density. The same function, daily_energy(t, P), applies both rules to any (t, P) pair, which guarantees that the rule is the only thing that changes when comparing data sets. For the "rule or sampling?" question in part (c), the comparison always changes one factor at a time (rule with fixed data, then data with fixed rule).
-
-## 6. Limitations
-
-Simpson's advantage assumes smoothness; this data has kinks and cloud jumps.
-Readings are rounded to 2 decimals, which might not be accurate.
-simpson_data falls back to trapezoid on an odd panel and needs strictly increasing x.
-The monthly figure assumes 30 identical days, which is not a deal in real life.
-
-## 7. AI Usage
-
-Asked it to explain Questions and a Skeleton code
-Made the verbose output strings
-Generated the Syntax for the Plotting
-Helped write docstrings and report
-estimated usage: 15%
-
-## 8. Figures
-
-Solar_Panel_comparision_15_60.png
+| Tool used | Which part of the assignment | Nature of the assistance (be specific) | Est. % of that part AI-assisted |
+| --- | --- | --- | --- |
+| Gemini 4 Hydrogen | Problem 1 (`newton_cotes.py` & report) | Helped write `CountedFunction`, function docstrings, and `__main__` test cases. | 30% |
+| AI Assistant | Application A (`applications.py` & report) | Explained problem formulas, suggested `scipy.integrate.quad` reference, helped with verbose output, matplotlib syntax, docstrings, and drafting report text. | 15% |
+| AI Assistant | Application B (`applications.py` & report) | Explained questions, provided skeleton code, verbose output strings, plotting syntax, docstrings, and drafting report text. | 30% |
+| AI Assistant | Application C (`applications.py` & report) | Explained questions, provided skeleton code, verbose output strings, plotting syntax, docstrings, and drafting report text. | 15% |
+| Gemini 4 Neon (High) | Final `report.md` consolidation | Reorganized and edited existing `report.md` sections for conciseness, fixed Markdown table/formula formatting, and added missing method-selection/design summaries. | 25% |
