@@ -313,8 +313,194 @@ plt.close()
 # about twice as many evaluations for the same accuracy.
 
 
+# APPLICATION B
+
+def cardiac_output(t, c, dose_mg=5.0):
+    """Compute cardiac output from dye-dilution concentration measurements.
+
+    Uses both ``trapezoid_data`` and ``simpson_data`` to integrate the
+    arterial concentration curve ``c(t)`` and evaluates
+    ``CO = 60 * dose_mg / integral(c(t) dt)``.
+
+    Parameters
+    ----------
+    t : array_like
+        Strictly increasing measurement times in seconds.
+    c : array_like
+        Measured dye concentrations in mg/L at times ``t``.
+    dose_mg : float, optional
+        Injected dye mass in mg (default ``5.0``).
+
+    Returns
+    -------
+    dict
+        ``{"I_trap": float, "CO_trap": float, "I_simp": float, "CO_simp": float, "runs": list, "leftover": int}``
+        containing the integral estimates (mg*s/L), cardiac output estimates
+        (L/min), detected equal-spacing runs, and leftover trapezoidal panels.
+
+    Raises
+    ------
+    ValueError
+        If ``dose_mg`` is not finite and positive, if ``t`` and ``c`` fail
+        tabulated-data validation, or if either integral estimate is <= 0.
+
+    Examples
+    --------
+    >>> res = cardiac_output([0.0, 1.0, 2.0], [0.0, 5.0, 0.0], dose_mg=5.0)
+    >>> round(res["I_trap"], 4), round(res["CO_trap"], 4)
+    (5.0, 60.0)
+    """
+    if not np.isfinite(dose_mg) or dose_mg <= 0:
+        raise ValueError(f"dose_mg must be finite and positive, got {dose_mg}.")
+
+    I_trap = trapezoid_data(t, c)
+    simp_res = simpson_data(t, c)
+    I_simp = simp_res["value"]
+
+    if I_trap <= 0 or I_simp <= 0:
+        raise ValueError(
+            f"Concentration integral must be positive to compute CO; got I_trap={I_trap}, I_simp={I_simp}."
+        )
+
+    CO_trap = 60.0 * float(dose_mg) / I_trap
+    CO_simp = 60.0 * float(dose_mg) / I_simp
+
+    return {
+        "I_trap": I_trap,
+        "CO_trap": CO_trap,
+        "I_simp": I_simp,
+        "CO_simp": CO_simp,
+        "runs": simp_res["runs"],
+        "leftover": simp_res["leftover"],
+    }
 
 
+def rounding_error_bound(t, rounding_step=0.01):
+    """Bound the maximum integral error caused by uniform rounding of readings.
+
+    For any linear quadrature rule on ``[t[0], t[-1]]`` with non-negative
+    weights summing to ``t[-1] - t[0]`` (such as composite trapezoid and
+    piecewise composite Simpson), rounding each reading to ``rounding_step``
+    introduces at most ``0.5 * rounding_step`` error per sample, so
+    ``|delta I| <= 0.5 * rounding_step * (t[-1] - t[0])``.
+
+    Parameters
+    ----------
+    t : array_like
+        Strictly increasing 1D array of sample times.
+    rounding_step : float, optional
+        Measurement rounding resolution (default ``0.01``).
+
+    Returns
+    -------
+    float
+        Upper bound on the absolute integral error due to rounding.
+
+    Raises
+    ------
+    ValueError
+        If ``t`` is not a finite strictly increasing 1D array with at least
+        2 points, or if ``rounding_step`` is negative or not finite.
+
+    Examples
+    --------
+    >>> rounding_error_bound([0.0, 12.0, 24.0], rounding_step=0.01)
+    0.12
+    """
+    t = np.asarray(t, dtype=float)
+    if t.ndim != 1:
+        raise ValueError("t must be a 1D array.")
+    if len(t) < 2:
+        raise ValueError(f"t must contain at least 2 points, got {len(t)}.")
+    if not np.all(np.isfinite(t)):
+        raise ValueError("t must contain only finite values.")
+    if not np.all(np.diff(t) > 0.0):
+        raise ValueError("t must be strictly increasing.")
+    if not np.isfinite(rounding_step) or rounding_step < 0.0:
+        raise ValueError(f"rounding_step must be finite and non-negative, got {rounding_step}.")
+
+    return float(0.5 * rounding_step * (t[-1] - t[0]))
+
+
+def run_application_b():
+    """Execute all tasks for Application B (Cardiology: Cardiac Output)."""
+    D = 5.0
+    t_cardiac = np.array(
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24],
+        dtype=float,
+    )
+    c_cardiac = np.array(
+        [
+            0.00, 0.00, 0.00, 2.42, 5.96, 7.79, 7.85, 6.87, 5.49, 4.12,
+            2.96, 2.05, 1.39, 0.59, 0.24, 0.09, 0.03, 0.01, 0.00,
+        ],
+        dtype=float,
+    )
+
+    print("\n========================APPLICATION B========================\n")
+
+    # Part (a)
+    print("Part (a): Cardiac output with trapezoid_data and simpson_data")
+    res = cardiac_output(t_cardiac, c_cardiac, dose_mg=D)
+    print(f"{'Method':<16} {'Integral (mg*s/L)':>18} {'CO (L/min)':>14}")
+    print("-" * 50)
+    print(f"{'trapezoid_data':<16} {res['I_trap']:18.4f} {res['CO_trap']:14.4f}")
+    print(f"{'simpson_data':<16} {res['I_simp']:18.4f} {res['CO_simp']:14.4f}")
+    print("\nRuns detected by simpson_data:")
+    for idx, (x_start, x_end, h_run, n_panels) in enumerate(res["runs"], start=1):
+        print(
+            f"  Run {idx}: [{x_start:.1f}, {x_end:.1f}] s, h = {h_run:.1f} s, "
+            f"n_panels = {n_panels}"
+        )
+    print(f"Leftover trapezoidal panels: {res['leftover']}\n")
+
+    # Part (b)
+    print("Part (b): Erroneous uniform 1 s spacing assumption")
+    t_wrong = np.arange(len(c_cardiac), dtype=float)
+    res_wrong = cardiac_output(t_wrong, c_cardiac, dose_mg=D)
+    err_trap_pct = (res_wrong["CO_trap"] - res["CO_trap"]) / res["CO_trap"] * 100.0
+    err_simp_pct = (res_wrong["CO_simp"] - res["CO_simp"]) / res["CO_simp"] * 100.0
+    print(
+        f"  trapezoid_data -> I = {res_wrong['I_trap']:.4f} mg*s/L, "
+        f"CO = {res_wrong['CO_trap']:.4f} L/min (error = {err_trap_pct:+.2f}%)"
+    )
+    print(
+        f"  simpson_data   -> I = {res_wrong['I_simp']:.4f} mg*s/L, "
+        f"CO = {res_wrong['CO_simp']:.4f} L/min (error = {err_simp_pct:+.2f}%)"
+    )
+    print(
+        "  Clinical note: Here ~6.06 vs ~6.27 L/min both fall inside the normal 4-8 L/min "
+        "range, but for a borderline/low-CO patient with a slow washout tail, compressing "
+        "the 2 s tail to 1 s would overestimate CO more strongly and could alter treatment.\n"
+    )
+
+    # Part (c)
+    print("Part (c): Why composite_simpson(f, a, b, n) cannot be used directly")
+    print(
+        "  composite_simpson requires an analytical callable f(x) evaluable at arbitrary "
+        "uniform nodes on [0, 24], whereas we only have discrete sensor readings with a "
+        "spacing change from 1 s to 2 s at t = 12 s. simpson_data handles piecewise-uniform "
+        "tables automatically. We cannot halve the spacing retroactively because no physical "
+        "measurements exist between the recorded timestamps.\n"
+    )
+
+    # Part (d)
+    print("Part (d): Rounding error bound (0.01 mg/L resolution)")
+    delta_I = rounding_error_bound(t_cardiac, rounding_step=0.01)
+    diff_I = abs(res["I_trap"] - res["I_simp"])
+    diff_CO = abs(res["CO_trap"] - res["CO_simp"])
+    delta_CO = 60.0 * D * delta_I / (res["I_simp"] ** 2)
+    print(f"  Max integral rounding bound (|delta I|): {delta_I:.4f} mg*s/L")
+    print(f"  Corresponding CO uncertainty (approx):  +/- {delta_CO:.4f} L/min")
+    print(f"  |I_trap - I_simp| = {diff_I:.4f} mg*s/L, |CO_trap - CO_simp| = {diff_CO:.4f} L/min")
+    print(
+        "  Conclusion: Since |I_trap - I_simp| < |delta I| (0.0850 < 0.1200 mg*s/L), "
+        "the difference between trapezoid and Simpson is smaller than the worst-case "
+        "rounding uncertainty and is not meaningful.\n"
+    )
+
+
+run_application_b()
 
 
 # APPLICATION C
@@ -382,7 +568,7 @@ def daily_energy(t, P):
 
     return {"Trap" : E_trap , "Simp" : E_simp["value"] , "runs": E_simp["runs"], "leftover": E_simp["leftover"]}             
 
-print("\n========================APPLICATION A========================\n")
+print("\n========================APPLICATION C========================\n")
 
 
 HERE = Path(__file__).parent

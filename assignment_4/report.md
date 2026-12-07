@@ -186,23 +186,98 @@ Helped with matplotlib code syntax
 Helped write docstrings and report
 estimated usage: 15%
 
+# Application B: Measuring a Patient's Heart (Cardiology)
 
+## 1. Method Selection
+
+Because the arterial dye concentration $c(t)$ is given only as discrete sensor readings on a **piecewise-uniform** grid ($h = 1\text{ s}$ on $[0, 12]\text{ s}$ and $h = 2\text{ s}$ on $[12, 24]\text{ s}$), we must use the tabulated-data integrators `simpson_data` and `trapezoid_data`.
+
+- **`simpson_data` (primary choice):** Both uniform-spacing stretches happen to have an even number of panels (12 panels on $[0, 12]$ and 6 panels on $[12, 24]$), so `simpson_data` applies fourth-order composite Simpson's rule across the entire domain with zero leftover trapezoidal panels, which captures the smooth washout curve more accurately.
+- **`trapezoid_data` (cross-check):** Because the concentration jumps sharply from $0.00$ to $2.42\text{ mg/L}$ between $t = 2\text{ s}$ and $t = 3\text{ s}$ and sensor values are rounded to $0.01\text{ mg/L}$, the second-order trapezoidal rule provides a robust, non-oscillatory comparison.
+
+## 2. Part (a): Integral, Cardiac Output, and Detected Runs
+
+Using $D = 5.0\text{ mg}$ and $\text{CO} = \frac{60 D}{\int_0^{24} c(t)\,dt}$:
+
+| Method | $\int_0^{24} c(t)\,dt$ ($\text{mg}\cdot\text{s/L}$) | Cardiac Output $\text{CO}$ ($\text{L/min}$) |
+| --- | --- | --- |
+| `trapezoid_data` | $49.5150$ | $6.0588$ |
+| `simpson_data` | $49.4300$ | $6.0692$ |
+
+Runs detected by `simpson_data`:
+
+- **Run 1:** $t \in [0.0, 12.0]\text{ s}$, step size $h = 1.0\text{ s}$, $n_{\text{panels}} = 12$ (even — full composite Simpson)
+- **Run 2:** $t \in [12.0, 24.0]\text{ s}$, step size $h = 2.0\text{ s}$, $n_{\text{panels}} = 6$ (even — full composite Simpson)
+- **Leftover trapezoidal panels:** $0$
+
+Both estimates ($\approx 6.06\text{–}6.07\text{ L/min}$) sit comfortably within the normal adult cardiac output range of $4\text{–}8\text{ L/min}$.
+
+## 3. Part (b): Effect of Assuming Uniform 1 s Spacing
+
+If a junior programmer ignores the change in sampling rate after $t = 12\text{ s}$ and treats all 19 readings as uniformly spaced $1\text{ s}$ apart ($t = 0, 1, \dots, 18\text{ s}$), the tail from $12\text{ s}$ to $24\text{ s}$ is compressed to half its true duration:
+
+| Method | Wrong Integral ($\text{mg}\cdot\text{s/L}$) | Wrong $\text{CO}$ ($\text{L/min}$) | Percentage Error vs. Correct Rule |
+| --- | --- | --- | --- |
+| `trapezoid_data` | $47.8600$ | $6.2683$ | $+3.46\%$ |
+| `simpson_data` | $47.8667$ | $6.2674$ | $+3.27\%$ |
+
+**Could this change a clinical decision?**
+
+- **For this patient:** Probably not, because both $\approx 6.06\text{ L/min}$ and $\approx 6.27\text{ L/min}$ lie well inside the normal $4\text{–}8\text{ L/min}$ range.
+- **In general:** Yes, it **could**. For a borderline patient near $4\text{ L/min}$, or a patient with low cardiac output where dye clears slowly and a much larger fraction of the total area resides in the $t > 12\text{ s}$ tail, halving the tail panel widths would severely underestimate $\int c(t)\,dt$ and inflate $\text{CO}$ by far more than $3.5\%$. That could push a dangerously low reading into the normal range and mask heart failure.
+
+## 4. Part (c): Why `composite_simpson` Cannot Be Applied Directly (and Why Spacing Cannot Be Halved)
+
+- **Why `composite_simpson(f, a, b, n)` fails here:** `composite_simpson` expects a callable Python function $f(t)$ that it can evaluate at any uniform grid $t_j = a + jh$ over $[0, 24]$. In this problem we have no formula for $c(t)$—only 19 fixed arterial measurements whose spacing changes from $1\text{ s}$ to $2\text{ s}$ at $t = 12\text{ s}$. Applying `composite_simpson` would require passing a uniform $n$, which either misses the measured nodes or misrepresents the $2\text{ s}$ tail. `simpson_data` solves this by automatically splitting the table into runs of equal spacing.
+- **Can we halve the spacing to improve accuracy?** No. Unlike Problem 1, where $f(x)$ could be evaluated at arbitrarily fine $h$, the clinical data has already been recorded. Intermediate concentrations (e.g., at $t = 13, 15, \dots\text{ s}$) do not exist in the dataset; interpolating between existing points only reproduces an algebraic approximation of the same points without adding real physiological information. Reducing $h$ would require repeating the experiment with a higher sensor sampling rate.
+
+## 5. Part (d): Rounding Error Bound and Comparison of Rules
+
+Each concentration reading $c_i$ is rounded to $0.01\text{ mg/L}$, so its rounding error satisfies $|\delta c_i| \le 0.005\text{ mg/L}$.
+
+Both `trapezoid_data` and `simpson_data` (over runs with even panel counts) compute linear combinations $I = \sum_{i} w_i c_i$ whose quadrature weights $w_i$ are all strictly positive and sum to the total interval length $b - a = 24\text{ s}$. Therefore, the worst-case rounding error in the integral is bounded by:
+$$|\delta I| \le \sum_i |w_i|\,|\delta c_i| \le 0.005 \sum_i w_i = 0.005 \times 24 = 0.12\ \text{mg}\cdot\text{s/L}.$$
+*(Even if the four exact-zero readings at $t = 0, 1, 2, 24\text{ s}$ are treated as unrounded, the bound remains $0.1025\ \text{mg}\cdot\text{s/L}$ for trapezoid and $0.1050\ \text{mg}\cdot\text{s/L}$ for Simpson.)*
+
+Propagating $|\delta I| \le 0.12\ \text{mg}\cdot\text{s/L}$ into cardiac output gives:
+$$\Delta \text{CO} \approx \frac{60 D}{I^2}\,|\delta I| \approx \frac{300}{49.43^2}(0.12) \approx \pm 0.0147\ \text{L/min}$$
+(corresponding to the interval $[6.0545, 6.0840]\ \text{L/min}$ around Simpson's estimate).
+
+Comparing this bound with the actual difference between the two integration rules:
+
+- $|I_{\text{trap}} - I_{\text{simp}}| = |49.5150 - 49.4300| = 0.0850\ \text{mg}\cdot\text{s/L}$
+- $|\text{CO}_{\text{trap}} - \text{CO}_{\text{simp}}| = |6.0588 - 6.0692| = 0.0104\ \text{L/min}$ ($0.17\%$)
+
+**Conclusion:** Because the rule-to-rule difference ($0.0850\ \text{mg}\cdot\text{s/L}$, or $0.0104\ \text{L/min}$) is **smaller** than the worst-case sensor rounding bound ($0.1200\ \text{mg}\cdot\text{s/L}$, or $\pm 0.0147\ \text{L/min}$), the discrepancy between `trapezoid_data` and `simpson_data` is buried inside measurement rounding noise and is **not meaningful**.
+
+## 6. Design Decisions & Limitations (Application B)
+
+- **Design Decisions:** `cardiac_output(t, c, dose_mg=5.0)` and `rounding_error_bound(t, rounding_step=0.01)` accept arrays and parameters rather than hard-coding the cardiology table, validate inputs with explicit `ValueError` checks, and delegate spacing-run detection directly to `simpson_data`.
+- **Limitations:** Accuracy is bounded by the fixed clinical sampling rate (especially the sharp rise between $t = 2\text{ s}$ and $t = 3\text{ s}$ where $c$ jumps from $0.00$ to $2.42\text{ mg/L}$), sensor quantization ($0.01\text{ mg/L}$), and truncation at $t = 24\text{ s}$ (assuming full dye washout and no recirculation peak).
+
+## 7. AI Usage (Application B)
+
+Asked it to explain Questions and a Skeleton code
+Made the verbose output strings
+Generated the Syntax for the Plotting
+Helped write docstrings and report
+estimated usage: 30%
 
 # Application C: The Solar Panel
 
 ## 2. Part (a): The hourly-table results
 
-
 Rule        Sampling               E (kWh)
 ------------------------------------------
+
 Trapezoid   Hourly (60 min)        41.1600
 Simpson     Hourly (60 min)        41.3400
-
 
 ## 2. Part (a): The 6-value table
 
 Rule        Sampling               E (kWh)
 ------------------------------------------
+
 Trapezoid   Hourly (60 min)        41.1600
 Trapezoid   30 min                 41.9600
 Trapezoid   15 min                 42.4500
@@ -227,8 +302,8 @@ Effect of changing the SAMPLING (15-min vs hourly, same rule):
   Trapezoid   : 1.2900 kWh
   Simpson     : 1.2733 kWh
 
+## 4. Part (D): Simpson's error formula and why it doesn't help on this data
 
-## 4. Part (D): Simpson's error formula and why it doesn't help on this data.
 Simpson's rule has error
 
 E_S = −((b − a)/180) · h⁴ · f⁗(ξ), for some ξ in [a, b].
@@ -239,12 +314,11 @@ It has corners at sunrise and sunset, where P switches from 0 to a rising curve.
 
 The cloud dips and recoveries are near-vertical changes within one or two sampling steps. There f⁗ is enormous, and not really defined for the underlying signal.
 
-
 ## 5. Design Decisions
+
 Simpson's rule needs an even number of panels of equal width, but tabulated data can have uneven spacing. simpson_data therefore splits the table into runs, which are maximal stretches of consecutive panels with the same width.
 
 The 30-minute and hourly data sets are therefore obtained by subsampling the same 15-minute arrays (t[::2], t[::4]), so all results come from one measurement and differ only in sampling density. The same function, daily_energy(t, P), applies both rules to any (t, P) pair, which guarantees that the rule is the only thing that changes when comparing data sets. For the "rule or sampling?" question in part (c), the comparison always changes one factor at a time (rule with fixed data, then data with fixed rule).
-
 
 ## 6. Limitations
 
@@ -253,9 +327,9 @@ Readings are rounded to 2 decimals, which might not be accurate.
 simpson_data falls back to trapezoid on an odd panel and needs strictly increasing x.
 The monthly figure assumes 30 identical days, which is not a deal in real life.
 
-
 ## 7. AI Usage
-Asked it to explain Questions and a Skeleton code 
+
+Asked it to explain Questions and a Skeleton code
 Made the verbose output strings
 Generated the Syntax for the Plotting
 Helped write docstrings and report
