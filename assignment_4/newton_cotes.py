@@ -38,6 +38,11 @@ class CountedFunction:
         ------
         TypeError
             If ``f`` is not callable.
+
+        Examples
+        --------
+        >>> CountedFunction(np.sin).count
+        0
         """
         if not callable(f):
             raise TypeError("f must be callable.")
@@ -56,6 +61,13 @@ class CountedFunction:
         -------
         scalar or ndarray
             Result of ``f(x)``.
+        
+        Examples
+        --------
+        >>> cf = CountedFunction(np.sin)
+        >>> c = cf(np.array([0.0, 1.0]))
+        >>> cf.count
+        2
         """
         self.count += int(np.asarray(x).size)
         return self.f(x)
