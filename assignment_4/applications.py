@@ -26,7 +26,7 @@ def k(theta0):
         None.  
 
     Example:
-        >>> k(np.pi)
+        >>> float(k(np.pi))
         1.0
     """
     return np.sin(theta0/2)
@@ -44,7 +44,7 @@ def K(k):
         ValueError: If |k| >= 1.    
     
     Example:
-        >>> K(0)(0.5)
+        >>> float(K(0)(0.5))
         1.0
     """
     if (np.abs(k) >= 1):
@@ -68,7 +68,8 @@ def TWithNS(theta0, n):
         Uses the global constants L and G.
 
     Example:
-        >>> TWithNS(toRadian(10), 8)   # about 2.0039
+        >>> float(round(TWithNS(toRadian(10), 8), 4))
+        2.0039
     """
     return 4*np.sqrt(L/G)*composite_simpson(K(k(theta0)), 0, np.pi/2,n)
 
@@ -85,7 +86,7 @@ def toRadian(deg):
         None.
 
     Example:
-        >>> toRadian(180)
+        >>> float(toRadian(180))
         3.141592653589793
     """
     return np.deg2rad(deg)
@@ -109,7 +110,8 @@ def T(theta, verbose = False):
         and (c)). 
 
     Example:
-        >>> T(10)   # about 2.0039 (T0 is about 2.0000)
+        >>> float(round(T(10), 4))
+        2.0039
     """
     n=2
     error = 10000
@@ -176,7 +178,8 @@ def timeLost(theta):
         None
 
     Example:
-        >>> timeLost(10)   # about 164.5 seconds per day
+        >>> float(round(timeLost(10), 1))
+        164.5
     """
     #T is real time, T0 is theoretical
     #T : real time per swing
@@ -233,7 +236,9 @@ def K_with_trapezoid(theta, a, b, tol, verbose = False, n = 1):
         scipy's quad is used for reference only.
 
     Example:
-        >>> K_with_trapezoid(179, 0, np.pi/2, 1e-6, n=16)   # about (1014, 1.7e-09)
+        >>> evals, err = K_with_trapezoid(179, 0, np.pi/2, 1e-6, n=16)
+        >>> evals, f"{err:.1e}"
+        (1014, '1.7e-09')
     """
     exact = sp.integrate.quad(K(k(toRadian(theta))),a,b)[0] #used for reference only
     t = CountedFunction(K(k(toRadian(theta))))
@@ -278,7 +283,9 @@ def K_with_simpson(theta, a, b, tol, verbose = False, n = 2):
         scipy's quad is used for reference only.
 
     Example:
-        >>> K_with_simpson(179, 0, np.pi/2, 1e-6, n=16)   # about (2039, 5.5e-10)
+        >>> evals, err = K_with_simpson(179, 0, np.pi/2, 1e-6, n=16)
+        >>> evals, f"{err:.1e}"
+        (2039, '5.5e-10')
     """
     exact = sp.integrate.quad(K(k(toRadian(theta))),a,b)[0] #used for reference only
     t = CountedFunction(K(k(toRadian(theta))))
@@ -340,12 +347,8 @@ if __name__ == "__main__":
     plt.grid(True)
     plt.savefig("part_A_d_zoomed.png")
     plt.close()
-    #for the error in trapezoid we need second derivative so that means we get f'b - f'a. Since both are 0, 
-    #the error term for trapezoidal cancels out (in theory) so reaches the desired accuracy quickly.
-    # Simpson is built to cancel the h^2 term of the trapezoid error. That term is
-    # already zero here, so the error is dominated by the T(2h) term
-    # It therefore behaves like a trapezoid rule with half the points, and needs
-    # about twice as many evaluations for the same accuracy.
+    # f depends only on sin^2(phi): smooth, even and periodic, so all odd derivatives
+    # vanish at both ends and the trapezoid error falls faster than any power of h.
 
 # APPLICATION B
 
@@ -474,7 +477,7 @@ def run_application_b():
 
     Examples
     --------
-    >>> run_application_b()
+    >>> run_application_b()  # doctest: +SKIP
 
     """
     D = 5.0
@@ -582,8 +585,8 @@ def load_data(path):
 
     Examples
     --------
-    >>> t, P = load_data("solar_power.csv")
-    >>> len(t) == len(P)
+    >>> t, P = load_data("solar_power.csv") # doctest: +SKIP
+    >>> len(t) == len(P) # doctest: +SKIP
     True
     """
     data = np.genfromtxt(path, delimiter=",", names=True)
